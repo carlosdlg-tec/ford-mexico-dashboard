@@ -985,13 +985,17 @@ with t4:
         fig = make_subplots(specs=[[{"secondary_y": True}]])
         fig.add_bar(x=YEARS, y=ford_mx.values, name="Mexico-built (left)", marker_color="#12A0B0",
                     hovertemplate="Mexico-built: %{y:,.0f}<extra></extra>")
-        fig.add_scatter(x=YEARS, y=ford.values, name="Total Ford units (right)", mode="lines+markers", secondary_y=True,
-                        line=dict(color=FORD, width=2), marker=dict(size=5), hovertemplate="Total Ford: %{y:,.0f}<extra></extra>")
-        style(fig, CH); year_axis(fig, FIRST, L, step=2)
-        fig.update_layout(margin=dict(l=4, r=4, t=26, b=4), legend=dict(font=dict(size=10.5), y=1.0))
+        fig.add_scatter(x=YEARS, y=ford.values, name="Units sold (right)", mode="lines+markers", secondary_y=True,
+                        line=dict(color=FORD, width=2), marker=dict(size=5), hovertemplate="Units sold: %{y:,.0f}<extra></extra>")
+        style(fig, CH, legend=False, hover="x unified"); year_axis(fig, FIRST, L, step=2)
+        fig.update_layout(margin=dict(l=4, r=4, t=8, b=4))
         fig.update_yaxes(range=[0, ford_mx.max() * 1.1], dtick=10000, tickformat="~s", showticklabels=True, tickfont=dict(size=10), secondary_y=False)
         fig.update_yaxes(range=[0, ford.max() * 1.1], dtick=50000, tickformat="~s", showticklabels=True, tickfont=dict(size=10), showgrid=False, secondary_y=True)
         show(fig)
+        # Key below the chart: Plotly's own legend slides onto the bars when the window is narrowed and then widened
+        st.html(f"""<div class="legend-inline" style="margin:0;font-size:11px;gap:4px 12px;color:{MUTED}">
+          <span><i style="background:#12A0B0;width:10px;height:10px"></i>Mexico-built (left)</span>
+          <span><i style="background:{FORD};height:3px;vertical-align:3px"></i>Units sold (right)</span></div>""")
     with r2:
         chart_title(f"Top 10 nameplates {L}")
         t = top10.iloc[::-1]
@@ -1003,7 +1007,7 @@ with t4:
         fig.update_xaxes(showticklabels=False, range=[0, t.max() * 1.2])
         fig.update_yaxes(showgrid=False, dtick=1, tickfont=dict(size=10, color=INK2))
         show(fig)
-        st.html(f'<p class="cs" style="font-size:11px;margin:0">Green = Hybrid</p>')
+        st.html(f'<p class="cs" style="font-size:11px;margin:0">Green = Nameplates with Hybrid models</p>')
     with r3:
         hl3, hr3 = st.columns([4, 5], vertical_alignment="center")
         with hr3:
