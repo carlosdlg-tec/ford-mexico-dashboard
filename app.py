@@ -27,7 +27,7 @@ st.set_page_config(
 )
 
 HERE = Path(__file__).resolve().parent
-# Cleaned tables written by prepare_data.py (downloads and cleans the INEGI RAIAVL open data)
+# Cleaned tables written by prepare_data.py (loads and cleans the INEGI RAIAVL open data)
 CLEAN_SALES = HERE / "data" / "raiavl_venta_2015_2025.csv.gz"
 CLEAN_HEV = HERE / "data" / "raiavl_hibrido_2016_2025.csv.gz"
 # Fallback: the Excel master workbook (sheets "Datos" and "Datos_HEV" hold the same tables)
@@ -187,7 +187,7 @@ def load_data(use_clean: bool, stamp: float) -> tuple[pd.DataFrame, pd.DataFrame
 
 
 if not USE_CLEAN and not DATA.exists():
-    st.error("Data not found. Run `python prepare_data.py` to download and clean the INEGI tables, "
+    st.error("Data not found. Save the INEGI zips in data/raw and run `python prepare_data.py`, "
              f"or place **{FILE}** next to app.py.")
     st.stop()
 
@@ -911,8 +911,13 @@ with t4:
     ford_mx = ford_df[ford_df["country"] == "Mexico"].groupby("year")["units"].sum().reindex(YEARS, fill_value=0)
     cn_units = by_year(df[df["brand"].isin(CHINESE_BRANDS)])
     cn_share = cn_units / market
-    # 2 · Territory
-    terr = ford_df[(ford_df["model"] == "Territory")].groupby("year")["units"].sum().reindex(YEARS, fill_value=0)
+    # 2 · Hybrid options across top nameplates
+    top10 = ford_df[ford_df["year"] == L].groupby("model")["units"].sum().nlargest(10)
+    # INEGI model names don't show powertrains, so this list is maintained by hand from press coverage:
+    # Territory (Expansion, 2 Oct 2025), Maverick (TyT, 18 Feb 2025), Escape (Expansion, 2 Oct 2025).
+    # Not confirmed, so not counted: Lobo. E-Transit is an EV listed apart from Transit. Review if L changes.
+    HYBRID_OPTION = {"Territory", "Maverick", "Escape HEV"}
+    n_hyb = int(top10.index.isin(HYBRID_OPTION).sum())
     hev_L = tech.loc[L, "Hybrid (HEV)"]
     hev_c = cagr(tech.loc[2016, "Hybrid (HEV)"], hev_L, L - 2016)
     ford_hyb = ford_df[ford_df["model"].str.contains("HEV|Hibrid|Hybrid", case=False, regex=True)].groupby("year")["units"].sum().reindex(YEARS, fill_value=0)
@@ -925,7 +930,7 @@ with t4:
         k = "".join(f'<div class="k"><b>{v}</b><span>{lbl}</span></div>' for v, lbl in kpis)
         return (f'<div class="reco" style="--c:{color};--t:{tint}">'
                 f'<span class="tag">{n:02d} · {tag}</span><h4>{title}</h4><p class="why">{why}</p>'
-                f'<div class="kpis">{k}</div><p class="move"><b>Final recommendations:</b> {move}</p></div>')
+                f'<div class="kpis">{k}</div><p class="move"><b>Recommendation:</b> {move}</p></div>')
 
     def leader_chart(frame: pd.DataFrame, highlight: dict[str, str], h: int = 250) -> None:
         frame = frame.iloc[::-1]
@@ -954,20 +959,20 @@ with t4:
     # Cards in one grid row (equal heights), evidence charts in a row below; sized to fit one screen
     CH = 180  # evidence chart height
     st.html('<div class="reco-grid">' + "".join([
-        reco_card(1, "Cost position", "#0E7C88", "#DDF3F5", "Build more, and more models, in Mexico",
+        reco_card(1, "Optimize Manufacturing Footprint Strategy", "#0E7C88", "#DDF3F5", "Build more, and more models, in Mexico",
                   f"Mexico-built sales fell from {fmt_k(ford_mx[FIRST])} to {fmt_k(ford_mx[L])}; "
                   "imports cost more as Chinese brands win on price.",
                   [(fmt_k(ford_mx[L]), f"Built in Mexico {L} ({fmt_k(ford_mx[FIRST])} in {FIRST})"),
                    (f"{ford_mx[L] / ford[L] * 100:.0f}%", f"Of Ford sales ({ford_mx[FIRST] / ford[FIRST] * 100:.0f}% in {FIRST})"),
                    (f"{cn_share[L] * 100:.0f}%", f"Chinese brands' share {L}")],
                   "Raise local output and add Mexico-built models beyond Bronco Sport and Maverick to match Chinese prices."),
-        reco_card(2, "Quick win", FORD, "#E4ECFB", "Extend Territory with more EV & hybrid options",
-                  "Territory is Ford's #1 nameplate; electrified demand keeps compounding.",
-                  [(fmt_k(terr[L]), f"Territory units {L} ({terr[L] / ford[L] * 100:.0f}% of Ford)"),
+        reco_card(2, "Increase Hybrid/EV models", FORD, "#E4ECFB", "More hybrid & EV options across top nameplates",
+                  "Most of Ford's best sellers have no confirmed hybrid, while hybrid demand keeps compounding.",
+                  [(f"{n_hyb} of {len(top10)}", f"Top nameplates {L} with a hybrid option"),
                    (fmt_pct(hev_c, d=0), f"Hybrid CAGR 2016–{L}"),
-                   (f"{ford_hyb[L] / hev_L * 100:.1f}%", f"Ford share of hybrids {L}")],
-                  "Add HEV, PHEV and BEV Territory versions from the China line-up to protect the nameplate."),
-        reco_card(3, "Growth bet", "#B37400", "#FDF1DC", "New minivan & sport car",
+                   (f"{ford_hyb[L] / hev_L * 100:.1f}%", f"Escape HEV share of hybrids {L}")],
+                  "Add HEV, PHEV or EV versions to the top-selling pickups and SUVs that do not have one yet."),
+        reco_card(3, "Expand in growing segments", "#B37400", "#FDF1DC", "New minivan & sport car",
                   "Both grew fast over the last three years and are small enough for one new nameplate to win real share.",
                   [(fmt_pct(mv_c3, d=0), f"Minivan CAGR {P3}–{L}"), (fmt_pct(sp_c3, d=0), f"Sports CAGR {P3}–{L}"),
                    (fmt_k(mv_tot + sp_tot), f"Combined segment units {L}")],
@@ -977,21 +982,26 @@ with t4:
     r1, r2, r3 = st.columns(3, gap="small")
     with r1:
         chart_title("Mexico-built Ford units by year")
-        fig = go.Figure(go.Bar(x=YEARS, y=ford_mx.values, marker_color="#12A0B0",
-                               text=[fmt_k(v) if y in (FIRST, L) else "" for y, v in ford_mx.items()],
-                               textposition="outside", cliponaxis=False, textfont=dict(size=11.5, color=INK2),
-                               hovertemplate="%{x}: %{y:,.0f}<extra></extra>"))
-        style(fig, CH, legend=False, hover="closest"); year_axis(fig, FIRST, L, step=2)
-        fig.update_layout(margin=dict(l=4, r=4, t=8, b=4)); fig.update_yaxes(showticklabels=False, range=[0, ford_mx.max() * 1.25])
+        fig = make_subplots(specs=[[{"secondary_y": True}]])
+        fig.add_bar(x=YEARS, y=ford_mx.values, name="Mexico-built (left)", marker_color="#12A0B0",
+                    hovertemplate="Mexico-built: %{y:,.0f}<extra></extra>")
+        fig.add_scatter(x=YEARS, y=ford.values, name="Total Ford units (right)", mode="lines+markers", secondary_y=True,
+                        line=dict(color=FORD, width=2), marker=dict(size=5), hovertemplate="Total Ford: %{y:,.0f}<extra></extra>")
+        style(fig, CH); year_axis(fig, FIRST, L, step=2)
+        fig.update_layout(margin=dict(l=4, r=4, t=26, b=4), legend=dict(font=dict(size=10.5), y=1.0))
+        fig.update_yaxes(range=[0, ford_mx.max() * 1.1], dtick=10000, tickformat="~s", showticklabels=True, tickfont=dict(size=10), secondary_y=False)
+        fig.update_yaxes(range=[0, ford.max() * 1.1], dtick=50000, tickformat="~s", showticklabels=True, tickfont=dict(size=10), showgrid=False, secondary_y=True)
         show(fig)
     with r2:
-        chart_title("Territory units by year")
-        ty = [y for y in YEARS if y >= 2022]
-        fig = go.Figure(go.Bar(x=ty, y=terr.loc[ty], marker_color=FORD, text=[fmt_k(v) for v in terr.loc[ty]],
-                               textposition="outside", cliponaxis=False, textfont=dict(size=11.5, color=INK2),
-                               hovertemplate="%{x}: %{y:,.0f}<extra></extra>"))
-        style(fig, CH, legend=False, hover="closest"); year_axis(fig, ty[0], ty[-1])
-        fig.update_layout(margin=dict(l=4, r=4, t=8, b=4)); fig.update_yaxes(showticklabels=False, range=[0, terr.max() * 1.25])
+        chart_title(f"Top 10 nameplates {L} (green = hybrid)")
+        t = top10.iloc[::-1]
+        fig = go.Figure(go.Bar(x=t.values, y=t.index, orientation="h", text=[fmt_k(v) for v in t.values],
+                               marker_color=[TECH_COL["Plug-in (PHEV)"] if m in HYBRID_OPTION else CONTEXT for m in t.index],
+                               textposition="outside", cliponaxis=False, textfont=dict(size=10, color=INK2),
+                               hovertemplate="%{y}: %{x:,.0f}<extra></extra>"))
+        style(fig, CH, legend=False, hover="closest"); fig.update_layout(margin=dict(l=4, r=30, t=4, b=4))
+        fig.update_xaxes(showticklabels=False, range=[0, t.max() * 1.2])
+        fig.update_yaxes(showgrid=False, dtick=1, tickfont=dict(size=10, color=INK2))
         show(fig)
     with r3:
         hl3, hr3 = st.columns([4, 5], vertical_alignment="center")

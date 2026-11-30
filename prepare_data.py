@@ -1,5 +1,5 @@
 """
-Download, load and clean the INEGI RAIAVL tables used by the Ford dashboard.
+Load and clean the INEGI RAIAVL tables used by the Ford dashboard.
 
 Source: INEGI, Registro Administrativo de la Industria Automotriz de Vehiculos Ligeros (RAIAVL), open data.
   - Monthly light-vehicle sales by brand, model, segment and country of origin (2005 onward)
@@ -9,13 +9,14 @@ Output (read by app.py):
   data/raiavl_venta_2015_2025.csv.gz    one row per year, month, brand, model, segment and country of origin
   data/raiavl_hibrido_2016_2025.csv.gz  one row per year, month and state
 
-Run from this folder:
-    python prepare_data.py              # downloads the zips into data/raw/ if they are not there yet
-    python prepare_data.py --refresh    # downloads them again (INEGI revises recent months)
+Before running, download the two zips by hand in a browser from INEGI's RAIAVL open-data page and save them in data/raw/.
+Then, from this folder:
+    python prepare_data.py
+
+INEGI replaces these files over time and can drop a brand's whole history (a release fetched in November 2026 has no GAC),
+so compare totals and brands before replacing the zips behind the published results.
 """
-import argparse
 import sys
-import urllib.request
 import zipfile
 from pathlib import Path
 
@@ -25,7 +26,6 @@ HERE = Path(__file__).resolve().parent
 RAW = HERE / "data" / "raw"
 OUT = HERE / "data"
 
-BASE_URL = "https://www.inegi.org.mx/contenidos/datosprimarios/iavl/datosabiertos/"
 SALES_ZIP = "conjunto_de_datos_raiavl_mensual_venta_csv.zip"
 HYBRID_ZIP = "conjunto_de_datos_raiavl_mensual_hibrido_csv.zip"
 
@@ -34,22 +34,15 @@ HYBRID_YEARS = range(2016, 2026)  # the hybrid/EV series starts in 2016
 
 
 # ─────────────────────────────────────────────────────────────────────────────
-# 1. Download
+# 1. Find the zips
 # ─────────────────────────────────────────────────────────────────────────────
-def download(name: str, refresh: bool = False) -> Path:
-    """Save an INEGI zip into data/raw/ (skipped if it is already there)."""
+def find_zip(name: str) -> Path:
+    """Locate a zip saved by hand in data/raw/. This script never contacts INEGI's website."""
     path = RAW / name
-    if path.exists() and not refresh:
-        print(f"Using {path.relative_to(HERE)}")
-        return path
-    RAW.mkdir(parents=True, exist_ok=True)
-    print(f"Downloading {BASE_URL + name} ...")
-    req = urllib.request.Request(BASE_URL + name, headers={"User-Agent": "Mozilla/5.0"})
-    with urllib.request.urlopen(req, timeout=120) as resp:
-        data = resp.read()
-    if not data.startswith(b"PK"):  # INEGI answers moved links with an HTML page, not an error code
-        sys.exit(f"{name}: the download is not a zip file. Check the link on INEGI's RAIAVL open-data page.")
-    path.write_bytes(data)
+    if not path.exists() or not zipfile.is_zipfile(path):
+        sys.exit(f"{name} not found in data/raw/ (or not a valid zip). "
+                 "Download it in a browser from INEGI's RAIAVL open-data page and save it there.")
+    print(f"Using {path.relative_to(HERE)}")
     return path
 
 
@@ -126,12 +119,8 @@ def clean_hybrid(path: Path) -> pd.DataFrame:
 # 4. Save
 # ─────────────────────────────────────────────────────────────────────────────
 def main() -> None:
-    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--refresh", action="store_true", help="download the INEGI zips again")
-    args = ap.parse_args()
-
-    sales = clean_sales(download(SALES_ZIP, args.refresh))
-    hybrid = clean_hybrid(download(HYBRID_ZIP, args.refresh))
+    sales = clean_sales(find_zip(SALES_ZIP))
+    hybrid = clean_hybrid(find_zip(HYBRID_ZIP))
 
     OUT.mkdir(exist_ok=True)
     sales.to_csv(OUT / "raiavl_venta_2015_2025.csv.gz", index=False)
