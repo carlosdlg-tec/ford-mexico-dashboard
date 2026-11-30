@@ -926,10 +926,10 @@ with t4:
     mv_c3 = cagr(seg_mkt.loc[P3, "Minivans"], mv_tot, 3)
     sp_c3 = cagr(seg_mkt.loc[P3, "Sports"], sp_tot, 3)
 
-    def reco_card(n: int, tag: str, color: str, tint: str, title: str, why: str, kpis: list[tuple[str, str]], move: str) -> str:
+    def reco_card(tag: str, color: str, tint: str, title: str, why: str, kpis: list[tuple[str, str]], move: str) -> str:
         k = "".join(f'<div class="k"><b>{v}</b><span>{lbl}</span></div>' for v, lbl in kpis)
         return (f'<div class="reco" style="--c:{color};--t:{tint}">'
-                f'<span class="tag">{n:02d} · {tag}</span><h4>{title}</h4><p class="why">{why}</p>'
+                f'<span class="tag">{tag}</span><h4>{title}</h4><p class="why">{why}</p>'
                 f'<div class="kpis">{k}</div><p class="move"><b>Recommendation:</b> {move}</p></div>')
 
     def leader_chart(frame: pd.DataFrame, highlight: dict[str, str], h: int = 250) -> None:
@@ -959,20 +959,20 @@ with t4:
     # Cards in one grid row (equal heights), evidence charts in a row below; sized to fit one screen
     CH = 180  # evidence chart height
     st.html('<div class="reco-grid">' + "".join([
-        reco_card(1, "Optimize Manufacturing Footprint Strategy", "#0E7C88", "#DDF3F5", "Build more, and more models, in Mexico",
+        reco_card("Local production", "#0E7C88", "#DDF3F5", "Optimize Ford Mexico Manufacturing Footprint Strategy",
                   f"Mexico-built sales fell from {fmt_k(ford_mx[FIRST])} to {fmt_k(ford_mx[L])}; "
                   "imports cost more as Chinese brands win on price.",
                   [(fmt_k(ford_mx[L]), f"Built in Mexico {L} ({fmt_k(ford_mx[FIRST])} in {FIRST})"),
                    (f"{ford_mx[L] / ford[L] * 100:.0f}%", f"Of Ford sales ({ford_mx[FIRST] / ford[FIRST] * 100:.0f}% in {FIRST})"),
                    (f"{cn_share[L] * 100:.0f}%", f"Chinese brands' share {L}")],
                   "Raise local output and add Mexico-built models beyond Bronco Sport and Maverick to match Chinese prices."),
-        reco_card(2, "Increase Hybrid/EV models", FORD, "#E4ECFB", "More hybrid & EV options across top nameplates",
+        reco_card("Electrification", FORD, "#E4ECFB", "Increase hybrid & EV options across top nameplates",
                   "Most of Ford's best sellers have no confirmed hybrid, while hybrid demand keeps compounding.",
                   [(f"{n_hyb} of {len(top10)}", f"Top nameplates {L} with a hybrid option"),
                    (fmt_pct(hev_c, d=0), f"Hybrid CAGR 2016–{L}"),
                    (f"{ford_hyb[L] / hev_L * 100:.1f}%", f"Escape HEV share of hybrids {L}")],
                   "Add HEV, PHEV or EV versions to the top-selling pickups and SUVs that do not have one yet."),
-        reco_card(3, "Expand in growing segments", "#B37400", "#FDF1DC", "New minivan & sport car",
+        reco_card("New segments", "#B37400", "#FDF1DC", "New minivan & sport car",
                   "Both grew fast over the last three years and are small enough for one new nameplate to win real share.",
                   [(fmt_pct(mv_c3, d=0), f"Minivan CAGR {P3}–{L}"), (fmt_pct(sp_c3, d=0), f"Sports CAGR {P3}–{L}"),
                    (fmt_k(mv_tot + sp_tot), f"Combined segment units {L}")],
@@ -993,7 +993,7 @@ with t4:
         fig.update_yaxes(range=[0, ford.max() * 1.1], dtick=50000, tickformat="~s", showticklabels=True, tickfont=dict(size=10), showgrid=False, secondary_y=True)
         show(fig)
     with r2:
-        chart_title(f"Top 10 nameplates {L} (green = hybrid)")
+        chart_title(f"Top 10 nameplates {L}")
         t = top10.iloc[::-1]
         fig = go.Figure(go.Bar(x=t.values, y=t.index, orientation="h", text=[fmt_k(v) for v in t.values],
                                marker_color=[TECH_COL["Plug-in (PHEV)"] if m in HYBRID_OPTION else CONTEXT for m in t.index],
@@ -1003,6 +1003,7 @@ with t4:
         fig.update_xaxes(showticklabels=False, range=[0, t.max() * 1.2])
         fig.update_yaxes(showgrid=False, dtick=1, tickfont=dict(size=10, color=INK2))
         show(fig)
+        st.html(f'<p class="cs" style="font-size:11px;margin:0">Green = Hybrid</p>')
     with r3:
         hl3, hr3 = st.columns([4, 5], vertical_alignment="center")
         with hr3:
@@ -1011,7 +1012,7 @@ with t4:
         with hl3:
             chart_title(f"Leaders {L}")
         rivals = {"Ford": FORD, "Sienna": RIVAL} if lead_seg == "Minivans" else {"Ford": FORD, "GTI": RIVAL, "Leon": RIVAL}
-        leader_chart(seg_leaders(lead_seg), rivals, h=CH - 22)
+        leader_chart(seg_leaders(lead_seg), rivals, h=CH)
         st.html(f"""<div class="legend-inline" style="justify-content:flex-end;margin:0">
           <span><i style="background:{FORD}"></i>Ford</span><span><i style="background:{RIVAL}"></i>Key rival</span>
           <span><i style="background:{CONTEXT}"></i>Other models</span></div>""")
