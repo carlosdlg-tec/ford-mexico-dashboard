@@ -114,6 +114,7 @@ html, body, .stApp, .stApp *:not([data-testid="stIconMaterial"]):not([translate=
 .hero .eyebrow {{letter-spacing: .2em; text-transform: uppercase; font-size: 12px; color: #7CC3EE; font-weight: 600;}}
 .hero h1 {{font-size: clamp(28px, 3.6vw, 44px); line-height: 1.08; margin: 8px 0 6px; color: #fff; font-weight: 750; padding: 0;}}
 .hero .sub {{font-size: 15.5px; color: #D3E3F3; margin: 0;}}
+.hero .src {{font-size: 12.5px; color: #7CC3EE; margin: 12px 0 0;}}
 @media (max-width: 640px) {{.hero-top {{flex-direction: column-reverse; align-items: flex-start;}} .hero-logo {{width: 110px;}}}}
 .sec {{display: flex; align-items: center; gap: 12px; margin: 26px 0 4px;}}
 .sec .num {{background: {NAVY}; color: #fff; font-weight: 700; font-size: 13px; border-radius: 8px; padding: 4px 9px;}}
@@ -396,9 +397,10 @@ st.html(f"""
 <div class="hero">
   <div class="hero-top">
     <div>
-      <div class="eyebrow">Strategy Consultant · Mexico {FIRST}-{LAST} Analysis</div>
-      <h1>Ford Motors Mexico: where to invest</h1>
+      <div class="eyebrow">Strategy Consultant</div>
+      <h1>Ford Motor Mexico: where to invest</h1>
       <p class="sub">Ford's position, the market's growth, and how buyers are shifting</p>
+      <p class="src">Mexico {FIRST}-{LAST} Analysis · INEGI RAIAVL data</p>
     </div>
     {f'<img class="hero-logo" src="{LOGO_SRC}" alt="Ford logo">' if LOGO_SRC else ""}
   </div>
