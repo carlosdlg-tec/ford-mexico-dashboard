@@ -592,7 +592,10 @@ with t2:
     c = st.columns(4)
     c[0].metric(f"Market {Y1}", fmt_k(market[Y1]), fmt_pct(market[Y1] / market[Y1 - 1] - 1) + f" vs {Y1-1}" if Y1 > FIRST else None, border=True)
     c[1].metric(f"Market CAGR {PER}", fmt_pct(mkt_cagr), border=True)
-    c[2].metric(f"{Y1} vs pre-COVID 2019", f"{market[Y1] / market[2019] * 100:.0f}%", "of 2019 volume", delta_color="off", delta_arrow="off", border=True)
+    top_seg = seg_mkt.loc[Y1].idxmax()
+    c[2].metric("Top selling segment", top_seg,
+                f"{fmt_k(seg_mkt.loc[Y1, top_seg])} units · {seg_mkt.loc[Y1, top_seg] / market[Y1] * 100:.0f}%",
+                delta_color="off", delta_arrow="off", border=True)
     c[3].metric("Fastest-growing segment", fastest, f"{fmt_pct(seg_cagr[fastest])} CAGR", border=True)
 
     # 2.1 Total market
