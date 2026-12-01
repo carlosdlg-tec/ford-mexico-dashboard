@@ -274,7 +274,8 @@ def end_labels(fig: go.Figure, pts: list[tuple], h: int, ymax: float, ymin: floa
                            yshift=py - (y - ymin) * ppu, font=dict(size=12, color=INK if bold else INK2))
 
 
-def bands(fig: go.Figure, mode: str = "annual", labels: bool = True, xmap=None, center: bool = False, **kw) -> None:
+def bands(fig: go.Figure, mode: str = "annual", labels: bool = True, xmap=None, center: bool = False,
+          wrap: bool = False, **kw) -> None:
     """Shade COVID-19 (2020) and the semiconductor shortage (2021 - mid-2023).
     xmap converts annual edges (e.g. 2019.5) to another axis's coordinates, such as a multi-category axis."""
     if not SHOW_BANDS:
@@ -294,8 +295,9 @@ def bands(fig: go.Figure, mode: str = "annual", labels: bool = True, xmap=None, 
         # band's left edge, so they meet at the shared boundary and never overlap, even on narrow charts.
         # center=True (wide charts): each label centred over its own band instead
         pos = "top" if center else ("top right" if t == "COVID-19" else "top left")
-        extra = dict(annotation_text=t, annotation_position=pos,
-                     annotation=dict(font=dict(size=11, color=MUTED))) if labels else {}
+        # wrap=True (mid-width charts): "Chip shortage" on two lines so the centred labels do not touch
+        extra = dict(annotation_text=t.replace(" ", "<br>") if wrap else t, annotation_position=pos,
+                     annotation=dict(font=dict(size=10 if wrap else 11, color=MUTED))) if labels else {}
         if xmap and mode == "annual":
             a, b = xmap(a), xmap(b)
         fig.add_vrect(x0=a, x1=b, fillcolor=c, line_width=0, layer="below", **extra, **kw)
@@ -307,13 +309,21 @@ CAR_EXIT = 2017.5 + (pd.Timestamp("2018-04-25").dayofyear - 1) / 365
 EXIT_GREY = "#A3A8B3"
 
 
-def car_exit(fig: go.Figure, xmap=None) -> None:
+def car_exit(fig: go.Figure, xmap=None, label: bool = True) -> None:
     """Dashed marker for Ford's car-exit announcement (Apr 2018) on Ford timelines."""
     if not SHOW_EXIT or not (Y0 <= 2018 <= Y1):
         return
+    # no annotation arguments at all without a label: Plotly draws a "new text" placeholder otherwise
+    text = dict(annotation_text="Apr 2018", annotation_position="top left",
+                annotation=dict(font=dict(size=11, color=MUTED), bgcolor="rgba(255,255,255,.85)")) if label else {}
     fig.add_vline(x=xmap(CAR_EXIT) if xmap else CAR_EXIT, line=dict(color=EXIT_GREY, width=1.5, dash="dash"),
-                  layer="below", annotation_text="Apr 2018", annotation_position="top left",
-                  annotation=dict(font=dict(size=11, color=MUTED), bgcolor="rgba(255,255,255,.85)"))
+                  layer="below", **text)
+
+
+def seg_key(names: list[str]) -> None:
+    """Segment colour key above a chart. Plotly's own legend slides onto the plot when the window is resized."""
+    st.html('<div class="legend-inline" style="margin:0;gap:2px 14px">'
+            + "".join(f'<span><i style="background:{SEG_COL[n]}"></i>{n}</span>' for n in names) + "</div>")
 
 
 def show(fig: go.Figure, key: str | None = None) -> None:
@@ -439,7 +449,7 @@ with t1:
             textposition="outside", textfont=dict(color=INK2, size=12), cliponaxis=False,
             hovertemplate="%{x}: %{y:,.0f} units<extra></extra>",
         ))
-        style(fig, 340, legend=False, hover="closest"); year_axis(fig, Y0, Y1); bands(fig); car_exit(fig)
+        style(fig, 340, legend=False, hover="closest"); year_axis(fig, Y0, Y1); bands(fig, center=True, wrap=True); car_exit(fig)
         fig.update_yaxes(range=[0, s.max() * 1.18])
         show(fig)
     with b:
@@ -471,13 +481,21 @@ with t1:
         sf = sf.loc[:, sf.sum() > 0]
         vals = sf.div(sf.sum(axis=1), axis=0) * 100 if mode == "% mix" else sf
         fig = go.Figure()
+        pct = mode == "% mix"
         for sname in [s for s in SEG_ORDER if s in vals.columns]:
             fig.add_bar(x=yrs, y=vals[sname], name=sname, marker=dict(color=SEG_COL[sname], line=dict(color="white", width=1.5)),
-                        hovertemplate=f"{sname}: " + ("%{y:.1f}%" if mode == "% mix" else "%{y:,.0f}") + "<extra></extra>")
-        style(fig, 380); fig.update_layout(barmode="stack", legend_traceorder="normal"); year_axis(fig, Y0, Y1); bands(fig, labels=False)
-        car_exit(fig)
-        if mode == "% mix":
+                        # % inside a block only where it is tall enough to hold the text
+                        text=[f"{v:.0f}%" if v >= 6 else "" for v in vals[sname]] if pct else None, textposition="inside",
+                        insidetextanchor="middle", textangle=0, constraintext="none",
+                        insidetextfont=dict(size=10.5, color=INK if sname in ("Pickups", "Subcompact", "Minivans") else "white"),
+                        hovertemplate=f"{sname}: " + ("%{y:.1f}%" if pct else "%{y:,.0f}") + "<extra></extra>")
+        seg_key([n for n in SEG_ORDER if n in vals.columns])
+        style(fig, 345, legend=False, hover="x unified"); fig.update_layout(barmode="stack"); year_axis(fig, Y0, Y1)
+        bands(fig, labels=not pct, center=True, wrap=True); car_exit(fig, label=not pct)
+        if pct:
             fig.update_yaxes(ticksuffix="%", range=[0, 100])
+        else:
+            fig.update_yaxes(range=[0, sf.sum(axis=1).max() * 1.15])  # headroom for the labels
         show(fig)
     with b:
         head_l, head_r = st.columns([3, 2])
@@ -597,15 +615,16 @@ with t2:
             # market total above each stack, same as the full-market view
             fig.add_scatter(x=yrs, y=s.values, mode="text", text=[fmt_k(v) for v in s.values], textposition="top center",
                             textfont=dict(color=INK2, size=11.5), showlegend=False, hoverinfo="skip", cliponaxis=False)
-            style(fig, 400); fig.update_layout(barmode="stack", legend_traceorder="normal")
-            year_axis(fig, Y0, Y1); bands(fig, labels=False)
+            seg_key(list(seg_mkt.columns))
+            style(fig, 375, legend=False, hover="x unified"); fig.update_layout(barmode="stack")
+            year_axis(fig, Y0, Y1); bands(fig, center=True)
         else:
             fig = go.Figure(go.Bar(
                 x=yrs, y=s.values, marker_color=FORD, name="Market",
                 text=[fmt_k(v) for v in s.values], textposition="outside", cliponaxis=False,
                 textfont=dict(color=INK2, size=11.5), hovertemplate="%{x}: %{y:,.0f} units<extra></extra>",
             ))
-            style(fig, 400, legend=False, hover="closest"); year_axis(fig, Y0, Y1); bands(fig)
+            style(fig, 400, legend=False, hover="closest"); year_axis(fig, Y0, Y1); bands(fig, center=True)
         fig.update_yaxes(range=[0, s.max() * 1.15])
         show(fig)
     # 2.3 One-vs-one comparison
