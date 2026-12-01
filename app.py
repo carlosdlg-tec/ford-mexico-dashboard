@@ -99,7 +99,7 @@ PRESETS = {
 CSS = f"""
 <style>
 @import url('https://fonts.googleapis.com/css2?family=Open+Sans:wght@400;500;600;700;800&family=Source+Serif+4:opsz,wght@8..60,400;8..60,500;8..60,600;8..60,700&display=swap');
-.block-container {{padding-top: 3.2rem; padding-bottom: 3rem; max-width: 1320px;}}
+.block-container {{padding-top: 4.5rem; padding-bottom: 3rem; max-width: 1320px;}}
 html, body, .stApp, .stApp *:not([data-testid="stIconMaterial"]):not([translate="no"]) {{font-family: {FONT} !important;}}
 /* Header block in Source Serif 4 (Google Fonts). Beats the global font rule above. */
 .stApp .hero, .stApp .hero *:not([data-testid="stIconMaterial"]):not([translate="no"]) {{font-family: {HERO_FONT} !important;}}
@@ -114,12 +114,6 @@ html, body, .stApp, .stApp *:not([data-testid="stIconMaterial"]):not([translate=
 .hero .eyebrow {{letter-spacing: .2em; text-transform: uppercase; font-size: 12px; color: #7CC3EE; font-weight: 600;}}
 .hero h1 {{font-size: clamp(28px, 3.6vw, 44px); line-height: 1.08; margin: 8px 0 6px; color: #fff; font-weight: 750; padding: 0;}}
 .hero .sub {{font-size: 15.5px; color: #D3E3F3; margin: 0;}}
-.hero-stats {{display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; margin-top: 22px;}}
-.hero-stat {{background: rgba(8,20,46,.32); border: 1px solid rgba(211,210,210,.22); border-top: 2px solid #4CA9E3;
-  border-radius: 12px; padding: 12px 16px;}}
-.hero-stat .lbl {{font-size: 11.5px; color: #B9D8F0; text-transform: uppercase; letter-spacing: .08em;}}
-.hero-stat .val {{font-size: 26px; font-weight: 700; margin-top: 2px; color: #fff;}}
-.hero-stat .val small {{font-size: 14px; color: #B9D8F0; font-weight: 500;}}
 @media (max-width: 640px) {{.hero-top {{flex-direction: column-reverse; align-items: flex-start;}} .hero-logo {{width: 110px;}}}}
 .sec {{display: flex; align-items: center; gap: 12px; margin: 26px 0 4px;}}
 .sec .num {{background: {NAVY}; color: #fff; font-weight: 700; font-size: 13px; border-radius: 8px; padding: 4px 9px;}}
@@ -403,16 +397,10 @@ st.html(f"""
   <div class="hero-top">
     <div>
       <div class="eyebrow">Strategy Consultant · Mexico {FIRST}-{LAST} Analysis</div>
-      <h1>Ford Mexico: where to invest next</h1>
+      <h1>Ford Motors Mexico: where to invest</h1>
       <p class="sub">Ford's position, the market's growth, and how buyers are shifting</p>
     </div>
     {f'<img class="hero-logo" src="{LOGO_SRC}" alt="Ford logo">' if LOGO_SRC else ""}
-  </div>
-  <div class="hero-stats">
-    <div class="hero-stat"><div class="lbl">Ford units {LAST}</div><div class="val">{fmt_k(ford[LAST])} <small>vs {fmt_k(ford[FIRST])} in {FIRST}</small></div></div>
-    <div class="hero-stat"><div class="lbl">Market share</div><div class="val">{share[LAST]*100:.1f}% <small>from {share[FIRST]*100:.1f}%</small></div></div>
-    <div class="hero-stat"><div class="lbl">Brand rank</div><div class="val">#{ford_rank[LAST]:.0f} <small>from #{ford_rank[FIRST]:.0f}</small></div></div>
-    <div class="hero-stat"><div class="lbl">Market {LAST}</div><div class="val">{fmt_k(market[LAST])} <small>{fmt_pct(cagr(market[FIRST], market[LAST], LAST-FIRST))} CAGR</small></div></div>
   </div>
 </div>""")
 
