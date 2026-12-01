@@ -320,10 +320,10 @@ def car_exit(fig: go.Figure, xmap=None, label: bool = True) -> None:
                   layer="below", **text)
 
 
-def seg_key(names: list[str]) -> None:
-    """Segment colour key above a chart. Plotly's own legend slides onto the plot when the window is resized."""
-    st.html('<div class="legend-inline" style="margin:0;gap:2px 14px">'
-            + "".join(f'<span><i style="background:{SEG_COL[n]}"></i>{n}</span>' for n in names) + "</div>")
+def top_legend(fig: go.Figure, room: int) -> None:
+    """Clickable legend pinned to the top of the figure (not the plot), with fixed room for its rows. Anchored to
+    the plot, as in style(), it slides onto the bars when the window is narrowed and then widened."""
+    fig.update_layout(margin_t=room, legend=dict(yref="container", y=1, yanchor="top", traceorder="normal"))
 
 
 def show(fig: go.Figure, key: str | None = None) -> None:
@@ -489,8 +489,7 @@ with t1:
                         insidetextanchor="middle", textangle=0, constraintext="none",
                         insidetextfont=dict(size=10.5, color=INK if sname in ("Pickups", "Subcompact", "Minivans") else "white"),
                         hovertemplate=f"{sname}: " + ("%{y:.1f}%" if pct else "%{y:,.0f}") + "<extra></extra>")
-        seg_key([n for n in SEG_ORDER if n in vals.columns])
-        style(fig, 345, legend=False, hover="x unified"); fig.update_layout(barmode="stack"); year_axis(fig, Y0, Y1)
+        style(fig, 380); top_legend(fig, 72); fig.update_layout(barmode="stack"); year_axis(fig, Y0, Y1)
         bands(fig, labels=not pct, center=True, wrap=True); car_exit(fig, label=not pct)
         if pct:
             fig.update_yaxes(ticksuffix="%", range=[0, 100])
@@ -618,8 +617,7 @@ with t2:
             # market total above each stack, same as the full-market view
             fig.add_scatter(x=yrs, y=s.values, mode="text", text=[fmt_k(v) for v in s.values], textposition="top center",
                             textfont=dict(color=INK2, size=11.5), showlegend=False, hoverinfo="skip", cliponaxis=False)
-            seg_key(list(seg_mkt.columns))
-            style(fig, 375, legend=False, hover="x unified"); fig.update_layout(barmode="stack")
+            style(fig, 400); top_legend(fig, 48); fig.update_layout(barmode="stack")
             year_axis(fig, Y0, Y1); bands(fig, center=True)
         else:
             fig = go.Figure(go.Bar(
