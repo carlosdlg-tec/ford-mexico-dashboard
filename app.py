@@ -571,6 +571,8 @@ with t1:
         bands(fig, xmap=lambda e: 2 * (e - Y0) + 0.5, center=True); car_exit(fig, xmap=lambda e: 2 * (e - Y0) + 0.5)
         fig.update_yaxes(range=[0, tot.max() * 1.15])
         for k, (_, c) in enumerate(mc.index):  # category k sits at x = k on this axis
+            if tot.iloc[k] == 0:  # no flag under an empty bar (China-built Fords start in 2022)
+                continue
             fig.add_layout_image(source=FLAG_MX if c == "Mexico" else FLAG_CN, xref="x", yref="paper", x=k, y=-0.012,
                                  sizex=0.62, sizey=0.05, xanchor="center", yanchor="top", sizing="contain", layer="above")
     else:
