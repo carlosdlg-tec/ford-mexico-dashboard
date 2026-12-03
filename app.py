@@ -304,6 +304,28 @@ CAR_EXIT = 2017.5 + (pd.Timestamp("2018-04-25").dayofyear - 1) / 365
 EXIT_GREY = "#A3A8B3"
 
 
+def _star(cx: float, cy: float, r: float, rot: float = 0) -> str:
+    pts = []
+    for k in range(10):
+        a = np.pi / 2 + rot + k * np.pi / 5
+        rr = r if k % 2 == 0 else r * 0.382
+        pts.append(f"{cx + rr * np.cos(a):.2f},{cy - rr * np.sin(a):.2f}")
+    return f'<polygon points="{" ".join(pts)}" fill="#FFDE00"/>'
+
+
+def _svg_uri(body: str) -> str:
+    svg = f'<svg xmlns="http://www.w3.org/2000/svg" width="30" height="20" viewBox="0 0 30 20">{body}</svg>'
+    return "data:image/svg+xml;base64," + base64.b64encode(svg.encode()).decode()
+
+
+# Simplified flags: Mexico without the detailed coat of arms (a small brown mark instead)
+FLAG_MX = _svg_uri('<rect width="10" height="20" fill="#006847"/><rect x="10" width="10" height="20" fill="#fff"/>'
+                   '<rect x="20" width="10" height="20" fill="#CE1126"/><ellipse cx="15" cy="10" rx="2.4" ry="2.6" fill="#8C5A2B"/>'
+                   '<rect width="30" height="20" fill="none" stroke="#C9CFDA" stroke-width="0.8"/>')
+FLAG_CN = _svg_uri('<rect width="30" height="20" fill="#EE1C25"/>' + _star(5, 5, 3)
+                   + "".join(_star(cx, cy, 1, rot) for cx, cy, rot in ((10, 2, 0.4), (12, 4, 0.2), (12, 7, 0), (10, 9, -0.3))))
+
+
 def car_exit(fig: go.Figure, xmap=None, label: bool = True) -> None:
     """Dashed marker for Ford's car-exit announcement (Apr 2018) on Ford timelines."""
     if not SHOW_EXIT or not (Y0 <= 2018 <= Y1):
@@ -531,7 +553,8 @@ with t1:
         by_model = by_model[by_model > 0].sort_values(ascending=False)
         models = {k: "<br>".join(f"  {m}: {v:,.0f}" for m, v in g.droplevel([0, 1, 2]).items())
                   for k, g in by_model.groupby(level=[0, 1, 2])}
-        x = [[str(y) for y, _ in mc.index], ["MX" if c == "Mexico" else "CN" for _, c in mc.index]]
+        # inner axis labels left blank (two distinct invisible strings); a flag image sits under each bar instead
+        x = [[str(y) for y, _ in mc.index], [" " if c == "Mexico" else "  " for _, c in mc.index]]
         for sname in [s for s in SEG_ORDER if s in mc.columns and mc[s].sum() > 0]:
             fig.add_bar(x=x, y=mc[sname].values, name=sname, marker=dict(color=SEG_COL[sname], line=dict(color="white", width=1)),
                         customdata=[[y, f"{c}-built", models.get((y, c, sname), "")] for y, c in mc.index],
@@ -547,6 +570,9 @@ with t1:
         # two bars per year: year y sits at category positions 2(y-Y0) and 2(y-Y0)+1
         bands(fig, xmap=lambda e: 2 * (e - Y0) + 0.5, center=True); car_exit(fig, xmap=lambda e: 2 * (e - Y0) + 0.5)
         fig.update_yaxes(range=[0, tot.max() * 1.15])
+        for k, (_, c) in enumerate(mc.index):  # category k sits at x = k on this axis
+            fig.add_layout_image(source=FLAG_MX if c == "Mexico" else FLAG_CN, xref="x", yref="paper", x=k, y=-0.012,
+                                 sizex=0.62, sizey=0.05, xanchor="center", yanchor="top", sizing="contain", layer="above")
     else:
         for cname, col in CO_SHOW.items():
             fig.add_scatter(x=yrs, y=co[cname].values, name=cname, mode="lines+markers", line=dict(color=col, width=2.5),
@@ -562,7 +588,7 @@ with t1:
         fig.update_xaxes(range=[Y0 - 0.4, Y1 + 0.9]); fig.update_yaxes(range=[0, co.max().max() * 1.15])
     show(fig)
     if hidden:
-        st.caption(("MX = built in Mexico, CN = built in China. " if co_mode == MX_CN_SEG else "")
+        st.caption(("Flag under each bar = country where it was built (Mexico or China). " if co_mode == MX_CN_SEG else "")
                    + f"Not shown: {', '.join(sorted(hidden))} ({fmt_k(co_all[hidden].sum().sum())} units over {PER}).")
 
     data_table(pd.DataFrame({"Ford units": ford, "Market units": market, "Share %": (share * 100).round(2),
